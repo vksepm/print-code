@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>print·code</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/rust.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0f2f4;
+      --surface:   #ffffff;
+      --code-bg:   #f6f8fa;
+      --border:    #d0d7de;
+      --text:      #24292f;
+      --muted:     #57606a;
+      --ln-color:  #8b949e;
+      --accent:    #0969da;
+      --shadow:    0 1px 3px rgba(31,35,40,.10), 0 8px 24px rgba(31,35,40,.07);
+      --mono:      'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+      --sans:      'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      height: 44px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .logo {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: -.2px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .logo em { color: var(--muted); font-style: normal; }
+
+    /* Language pill-toggle */
+    .lang-toggle {
+      display: flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 1px;
+    }
+    .lang-btn {
+      padding: 3px 11px;
+      font-size: 12px;
+      font-family: var(--sans);
+      color: var(--muted);
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: color .12s, background .12s, box-shadow .12s;
+      letter-spacing: .1px;
+    }
+    .lang-btn:hover { color: var(--text); }
+    .lang-btn.active {
+      color: var(--text);
+      background: var(--surface);
+      box-shadow: 0 1px 2px rgba(0,0,0,.09);
+    }
+
+    /* Filename ghost input */
+    .fname {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--muted);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 3px 9px;
+      outline: none;
+      width: 155px;
+      transition: border-color .1s, background .1s, color .1s;
+    }
+    .fname:hover { border-color: var(--border); }
+    .fname:focus { border-color: var(--accent); background: var(--code-bg); color: var(--text); }
+    .fname::placeholder { color: #c0c8d2; }
+
+    .h-spacer { flex: 1; }
+
+    /* Text-link actions */
+    .act {
+      font-size: 12px;
+      font-family: var(--sans);
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      letter-spacing: .1px;
+      position: relative;
+      transition: color .12s;
+      white-space: nowrap;
+    }
+    .act::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      height: 1px;
+      background: currentColor;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform .15s;
+    }
+    .act:hover { color: var(--text); }
+    .act:hover::after { transform: scaleX(1); }
+
+    .vsep { width: 1px; height: 14px; background: var(--border); }
+
+    /* ── Main layout ─────────────────────────────────────────── */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 2fr 3fr;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* ── Editor pane ─────────────────────────────────────────── */
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .pane-bar {
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      height: 33px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+    .pane-title {
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: .55px;
+      color: var(--muted);
+    }
+    .line-stat {
+      font-size: 11px;
+      color: #c0c8d2;
+      margin-left: auto;
+    }
+
+    #code-input {
+      flex: 1;
+      resize: none;
+      border: none;
+      outline: none;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--surface);
+      tab-size: 4;
+      -moz-tab-size: 4;
+      caret-color: var(--accent);
+    }
+    #code-input::placeholder { color: #ccd3db; }
+
+    /* ── Preview pane ────────────────────────────────────────── */
+    .preview-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      height: 33px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+    .preview-fname-label {
+      margin-left: auto;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    /* Scrollable preview area */
+    .preview-scroll {
+      flex: 1;
+      overflow: auto;
+      padding: 24px;
+    }
+
+    /* ── Paper card — the signature element ─────────────────── */
+    /* On screen: a white card floating above the gray bg.
+       On print: shadow/border stripped away, becomes the page. */
+    .paper {
+      background: var(--surface);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      min-height: 100px;
+    }
+
+    /* File header strip inside the card */
+    .paper-head {
+      display: none;
+      align-items: center;
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--code-bg);
+      gap: 10px;
+    }
+    .paper-head.show { display: flex; }
+
+    .ph-fname {
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--text);
+    }
+    .ph-lang {
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--border);
+      padding: 1px 7px;
+      border-radius: 20px;
+      margin-left: auto;
+      letter-spacing: .2px;
+    }
+
+    /* Empty placeholder */
+    .empty-state {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100px;
+      color: #ccd3db;
+      font-size: 12px;
+      user-select: none;
+    }
+
+    /* ── Code block ──────────────────────────────────────────── */
+    .code-wrap { display: none; }
+    .code-wrap.on { display: block; }
+
+    /* Override hljs defaults */
+    .hljs { background: transparent !important; padding: 0 !important; }
+
+    .ln-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .ln-table tr:hover td { background: rgba(175,184,193,.09); }
+
+    td.ln-num {
+      text-align: right;
+      padding: 0 12px 0 16px;
+      color: var(--ln-color);
+      user-select: none;
+      white-space: nowrap;
+      min-width: 52px;
+      border-right: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    td.ln-code {
+      padding: 0 20px 0 14px;
+      white-space: pre;
+      vertical-align: top;
+    }
+    /* make code inside the cell inherit font */
+    td.ln-code code {
+      font-family: inherit;
+      font-size: inherit;
+      background: none;
+      padding: 0;
+    }
+
+    /* ── Footer ──────────────────────────────────────────────── */
+    footer {
+      height: 34px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      flex-shrink: 0;
+    }
+    .hint { font-size: 11px; color: #c0c8d2; }
+
+    /* ── Print ───────────────────────────────────────────────── */
+    @media print {
+      header, .editor-pane, footer, .preview-bar { display: none !important; }
+
+      body { height: auto; display: block; background: white; }
+
+      main { display: block; overflow: visible; height: auto; }
+
+      .preview-pane {
+        display: block;
+        background: white;
+        overflow: visible;
+        height: auto;
+      }
+
+      .preview-scroll {
+        overflow: visible;
+        padding: 0;
+        height: auto;
+      }
+
+      .paper {
+        box-shadow: none;
+        border: none;
+        border-radius: 0;
+        overflow: visible;
+      }
+
+      .paper-head {
+        background: transparent;
+        border-bottom: 1px solid var(--border);
+        padding: 8px 0;
+      }
+
+      .ln-table tr:hover td { background: transparent !important; }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+
+    @page { size: A4; margin: 1.5cm 1.8cm 2cm; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="logo">print<em>·</em>code</span>
+
+  <div class="lang-toggle">
+    <button class="lang-btn active" data-lang="python">python</button>
+    <button class="lang-btn" data-lang="rust">rust</button>
+  </div>
+
+  <input type="text" id="fname-input" class="fname"
+         placeholder="filename.py" spellcheck="false" autocomplete="off">
+
+  <div class="h-spacer"></div>
+
+  <button class="act" id="clear-btn">clear</button>
+  <div class="vsep"></div>
+  <button class="act" id="print-btn">save pdf</button>
+</header>
+
+<main>
+  <div class="editor-pane">
+    <div class="pane-bar">
+      <span class="pane-title">input</span>
+      <span class="line-stat" id="line-stat"></span>
+    </div>
+    <textarea id="code-input"
+              spellcheck="false" autocomplete="off"
+              autocorrect="off" autocapitalize="off"
+              placeholder="Paste your code here…"></textarea>
+  </div>
+
+  <div class="preview-pane">
+    <div class="preview-bar">
+      <span class="pane-title">preview</span>
+      <span class="preview-fname-label" id="preview-fname"></span>
+    </div>
+    <div class="preview-scroll">
+      <div class="paper" id="paper">
+
+        <div class="paper-head" id="paper-head">
+          <span class="ph-fname" id="ph-fname"></span>
+          <span class="ph-lang" id="ph-lang">python</span>
+        </div>
+
+        <div class="empty-state" id="empty-state">paste code to preview</div>
+
+        <div class="code-wrap" id="code-wrap">
+          <table class="ln-table" id="ln-table"></table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span class="hint">tip — enable "background graphics" in the print dialog to preserve syntax colors</span>
+</footer>
+
+<script>
+  const codeInput   = document.getElementById('code-input');
+  const fnameInput  = document.getElementById('fname-input');
+  const lineStat    = document.getElementById('line-stat');
+  const previewFname = document.getElementById('preview-fname');
+  const paperHead   = document.getElementById('paper-head');
+  const phFname     = document.getElementById('ph-fname');
+  const phLang      = document.getElementById('ph-lang');
+  const emptyState  = document.getElementById('empty-state');
+  const codeWrap    = document.getElementById('code-wrap');
+  const lnTable     = document.getElementById('ln-table');
+  const clearBtn    = document.getElementById('clear-btn');
+  const printBtn    = document.getElementById('print-btn');
+  const langBtns    = document.querySelectorAll('.lang-btn');
+
+  let lang = 'python';
+  const EXT = { python: '.py', rust: '.rs' };
+
+  /* ── Helpers ──────────────────────────────────────────────── */
+
+  /**
+   * Split highlight.js HTML output into per-line strings while
+   * preserving open <span> tags across line boundaries.
+   * This prevents broken coloring for multi-line strings/comments.
+   */
+  function splitHighlightedLines(html) {
+    const lines = [];
+    let cur = '';
+    let openTags = [];
+    let i = 0;
+
+    while (i < html.length) {
+      if (html[i] === '\n') {
+        // Close open spans before the line break
+        cur += openTags.map(() => '</span>').join('');
+        lines.push(cur);
+        // Reopen the same spans on the next line
+        cur = openTags.join('');
+        i++;
+      } else if (html[i] === '<') {
+        const end = html.indexOf('>', i);
+        if (end === -1) { cur += html.slice(i); break; }
+        const tag = html.slice(i, end + 1);
+        cur += tag;
+        if (tag.startsWith('</')) {
+          openTags.pop();
+        } else if (!tag.endsWith('/>')) {
+          openTags.push(tag);
+        }
+        i = end + 1;
+      } else {
+        cur += html[i++];
+      }
+    }
+
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  /* ── Render ───────────────────────────────────────────────── */
+  function render() {
+    const raw = codeInput.value;
+
+    if (!raw.trim()) {
+      codeWrap.classList.remove('on');
+      emptyState.style.display = 'flex';
+      return;
+    }
+
+    let highlighted;
+    try {
+      highlighted = hljs.highlight(raw, { language: lang }).value;
+    } catch (_) {
+      highlighted = hljs.highlightAuto(raw).value;
+    }
+
+    const lines = splitHighlightedLines(highlighted);
+    // Remove trailing empty line from final newline in source
+    if (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+
+    lnTable.innerHTML = lines.map((line, i) =>
+      `<tr>
+        <td class="ln-num">${i + 1}</td>
+        <td class="ln-code"><code>${line || ' '}</code></td>
+      </tr>`
+    ).join('');
+
+    emptyState.style.display = 'none';
+    codeWrap.classList.add('on');
+  }
+
+  /* ── Event listeners ──────────────────────────────────────── */
+  langBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      langBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      lang = btn.dataset.lang;
+      phLang.textContent = lang;
+      if (!fnameInput.value) fnameInput.placeholder = 'main' + EXT[lang];
+      render();
+    });
+  });
+
+  fnameInput.addEventListener('input', () => {
+    const name = fnameInput.value;
+    previewFname.textContent = name;
+    phFname.textContent = name;
+    phLang.textContent = lang;
+    if (name) {
+      paperHead.classList.add('show');
+    } else {
+      paperHead.classList.remove('show');
+    }
+  });
+
+  codeInput.addEventListener('input', () => {
+    const n = codeInput.value ? codeInput.value.split('\n').length : 0;
+    lineStat.textContent = n > 0 ? `${n} ${n === 1 ? 'line' : 'lines'}` : '';
+    render();
+  });
+
+  // Tab → 4 spaces (preserve indentation when pasting/editing)
+  codeInput.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    e.preventDefault();
+    const s = codeInput.selectionStart;
+    const v = codeInput.value;
+    codeInput.value = v.slice(0, s) + '    ' + v.slice(codeInput.selectionEnd);
+    codeInput.selectionStart = codeInput.selectionEnd = s + 4;
+    render();
+  });
+
+  printBtn.addEventListener('click', () => {
+    const pad = n => String(n).padStart(2, '0');
+    const d = new Date();
+    const ts = `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const prev = document.title;
+    document.title = `${lang}-code-snippet-${ts}`;
+    window.print();
+    setTimeout(() => { document.title = prev; }, 2000);
+  });
+
+  clearBtn.addEventListener('click', () => {
+    codeInput.value = '';
+    lineStat.textContent = '';
+    render();
+  });
+
+  // Init
+  fnameInput.placeholder = 'main.py';
+</script>
+
+</body>
+</html>
